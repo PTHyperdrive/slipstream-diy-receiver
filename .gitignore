@@ -1,0 +1,21 @@
+# Corsair's firmware, packages and anything extracted or derived from iCUE / Corsair binaries:
+# never commit. Users download it themselves with tools/fetch_firmware.py.
+corsair/
+*.bin
+*.zip
+*.dis
+*.pcap
+*.pcapng
+
+# local build output, logs and machine-specific config
+build/
+logs/
+arduino-cli.yaml
+GATES.md
+.unlazy/
+__pycache__/
+*.pyc
+tools/*.exe
+
+# captured packet data from analysis runs
+tools/*.txt
