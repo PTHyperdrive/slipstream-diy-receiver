@@ -12,6 +12,7 @@ build/
 logs/
 arduino-cli.yaml
 GATES.md
+GATES-*.md
 .unlazy/
 __pycache__/
 *.pyc
@@ -19,3 +20,13 @@ tools/*.exe
 
 # captured packet data from analysis runs
 tools/*.txt
+
+# Ghidra project and decompiled Corsair code stay local
+corsair/
+private/
+
+# over-the-air pairing: private until the vendor has been told (owner's decision 2026-12-21)
+receiver/pairing_private.h
+receiver/pairing_logic.h
+receiver/src/libhydrogen/
+third_party/

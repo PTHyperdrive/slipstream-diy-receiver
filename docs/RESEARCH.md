@@ -39,7 +39,8 @@ an nRF52840 S140 app as well, also unencrypted, but signed (RSASSA-PSS-SHA256) i
 
 ## 4. Flashing and pairing
 
-The PCA10059's Nordic Open bootloader takes an unsigned init packet; `tools/nrfdfu.py` builds one
+The board we used is a Pro Micro nRF52840 (nice!nano-style) flashed with the Nordic Open bootloader of
+the nRF52840 Dongle (PCA10059). That bootloader takes an unsigned init packet; `tools/nrfdfu.py` builds one
 (dfu-cc protobuf, SHA-256 stored little-endian, `sd_req 0xB6`) and sends the image over USB CDC with
 SLIP framing. The dongle then enumerates as the genuine receiver and iCUE drives it with its "bragi"
 protocol.

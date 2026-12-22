@@ -1,10 +1,11 @@
-"""Minimal Nordic Secure DFU (serial / USB CDC) uploader for the nRF52840 Dongle's open bootloader.
+"""Minimal Nordic Secure DFU (serial / USB CDC) uploader for the Nordic Open bootloader of the nRF52840 Dongle
+(PCA10059), also when it is flashed on another nRF52840 board such as a Pro Micro nRF52840.
 
 Builds an unsigned init packet (dfu-cc protobuf) for an application image and sends it with the
 SDK 15+ serial DFU protocol (SLIP framing). No signature is needed by the "Open DFU Bootloader".
 
   python nrfdfu.py --hex ../build/sniffer.ino.hex            # board already in DFU mode (1915:521F)
-  python nrfdfu.py --hex ../build/sniffer.ino.hex --touch    # app running: 1200-baud touch first
+  python nrfdfu.py --hex ../build/sniffer.ino.hex --wait 120  # press the dongle's RESET button
 
 The Adafruit core image links at 0x26000 and needs S140 6.1.1 (FWID 0xB6) already on the dongle.
 """
@@ -114,8 +115,8 @@ def unslip(data):
 
 class Dfu:
     def __init__(self, port, open_timeout=10.0):
-        # Windows may list the COM port a moment before its device file exists; the bootloader
-        # entered by button only stays in DFU for a few seconds, so retry quickly.
+        # Windows may list the COM port a moment before its device file exists, so retry quickly
+        # until the port opens.
         t_end = time.time() + open_timeout
         while True:
             try:
@@ -207,20 +208,21 @@ def main():
         app_port = a.app_port or next((p.device for p in list_ports.comports() if p.vid in APP_VIDS and p.pid != DFU_PID), None)
         if not app_port:
             sys.exit("no running app port found for --touch")
-        # HarpoonRx firmware: "U" reboots with GPREGRET=0xB1. Adafruit's 1200-baud touch writes 0x4E,
-        # which the Nordic open bootloader ignores, so it is only a fallback.
-        print(f"asking {app_port} to reboot into DFU")
-        s = serial.Serial(app_port, 115200, timeout=0.5)
-        s.dtr = True
-        s.write(b"\nU\n")          # leading newline flushes junk the port open can leave behind
-        time.sleep(0.3)
-        s.close()
-        for _ in range(60):
+        # Bootloaders that honour a 1200-baud touch (Adafruit's) reboot into DFU here. The Nordic Open
+        # bootloader (the PCA10059's) does not: it enters DFU only after a pin reset or with no valid
+        # app (its GPREGRET entry is compiled out, see docs/PROTOCOL.md), so --wait and the RESET button
+        # take over below.
+        print(f"1200-baud touch on {app_port}")
+        try:
+            serial.Serial(app_port, 1200).close()
+        except serial.SerialException as e:
+            print(f"  touch failed ({e.__class__.__name__})")
+        t_end = time.time() + 4
+        while time.time() < t_end and not port:
             time.sleep(0.1)
             port = find_port(NORDIC_VID, DFU_PID)
-            if port:
-                time.sleep(0.1)
-                break
+        if not port:
+            print("  no DFU port after the touch: this bootloader needs the dongle's RESET button")
     if a.wait and not port:
         print(f"waiting up to {a.wait:.0f}s for the DFU bootloader (press the dongle's RESET button)...", flush=True)
         t_end = time.time() + a.wait

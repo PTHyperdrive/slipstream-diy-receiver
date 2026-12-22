@@ -377,6 +377,25 @@ static void runCmd(char* s) {
     case 'I': { unsigned long v; if (sscanf(s + 1, "%lx", &v) == 1) cfgCrcInit = v & 0xFFFFFF;
                 if (linkMode) startLink(linkMode, curCi); else printStatus(); return; }
     case 'P': break;
+    case 'X': { // read-only memory dump: X <hexaddr> <len>  -> "MEM <addr> <32 bytes hex>" lines, then "MEMEND"
+      unsigned long addr = 0, len = 0;
+      if (sscanf(s + 1, "%lx %lu", &addr, &len) == 2 && len > 0 && len <= 0x10000 &&
+          ((addr < 0x100000 && addr + len <= 0x100000) ||                       // flash
+           (addr >= 0x10000000 && addr + len <= 0x10002000) ||                  // FICR / UICR
+           (addr >= 0x20000000 && addr + len <= 0x20040000))) {                 // RAM
+        char hx[65];
+        for (unsigned long o = 0; o < len; o += 32) {
+          uint8_t n = (uint8_t)((len - o) < 32 ? (len - o) : 32);
+          hexTo(hx, (const uint8_t*)(addr + o), n);
+          Serial.printf("MEM %08lX %s\n", addr + o, hx);
+          if ((o & 0x3FF) == 0x3E0) delay(2);                                    // let USB drain
+        }
+        Serial.println("MEMEND");
+      } else {
+        Serial.println("ERR X <hexaddr> <len>: flash, FICR/UICR or RAM, len 1..65536");
+      }
+      return;
+    }
     case 'U':   // reboot into the Nordic open DFU bootloader (it wants GPREGRET = 0xB1, not Adafruit's 0x4E)
       Serial.println("DFU reboot");
       Serial.flush();
